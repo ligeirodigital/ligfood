@@ -26,13 +26,19 @@ export function maskPhone(v: string) {
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }
 
-export type LeadIntent = "demo" | "teste";
+export type LeadIntent = "demo" | "teste" | "calculadora";
+
+export type CalcData = Record<string, string | number>;
 
 /**
  * Valida e salva o lead com a origem do visitante.
  * Retorna `null` em caso de sucesso ou a mensagem de erro para mostrar ao usuário.
  */
-export async function saveLead(input: { name: string; whatsapp: string }, intent: LeadIntent): Promise<string | null> {
+export async function saveLead(
+  input: { name: string; whatsapp: string },
+  intent: LeadIntent,
+  calc?: CalcData,
+): Promise<string | null> {
   const parsed = leadSchema.safeParse(input);
   if (!parsed.success) return parsed.error.issues[0].message;
   if (!supabase) return `Não foi possível enviar agora. Fale com a gente pelo WhatsApp ${WHATSAPP_DISPLAY}.`;
@@ -42,6 +48,7 @@ export async function saveLead(input: { name: string; whatsapp: string }, intent
     ...parsed.data,
     source: "landing",
     intent,
+    calc: calc ?? null,
     page: typeof window !== "undefined" ? window.location.pathname.slice(0, 300) : null,
     referrer: a.referrer ?? null,
     utm_source: a.utm_source ?? null,

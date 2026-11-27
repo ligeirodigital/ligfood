@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import PublicLayout from "@/components/public/PublicLayout";
 import Seo from "@/components/Seo";
 import LeadForm from "@/components/public/LeadForm";
+import CommissionCalculator from "@/components/public/CommissionCalculator";
 import PainelMockup from "@/components/mockups/PainelMockup";
 import PedidosMockup from "@/components/mockups/PedidosMockup";
 import CardapioMockup from "@/components/mockups/CardapioMockup";
@@ -190,7 +191,7 @@ export default function Landing() {
                 <TrialLink origin="hero">Testar gratuitamente <ArrowRight className="ml-2 size-4" /></TrialLink>
               </Button>
               <Button asChild size="lg" variant="secondary" className="h-14 rounded-2xl px-8 font-black text-sm uppercase tracking-widest border border-border/50">
-                <Link to="/planos">Ver planos</Link>
+                <a href="#calculadora">Quanto pago de comissão?</a>
               </Button>
             </div>
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground font-semibold">
@@ -253,6 +254,8 @@ export default function Landing() {
           </div>
         ))}
       </section>
+
+      <CommissionCalculator />
 
       {/* ESTATÍSTICAS */}
       <section className="border-b border-border/40 bg-card/20">

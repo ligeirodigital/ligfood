@@ -144,7 +144,7 @@ export function trackPageView(path: string) {
   window.gtag?.("event", "page_view", { page_path: path, page_location: window.location.href });
 }
 
-type EventName = "lead" | "whatsapp_click" | "trial_open" | "trial_redirect";
+type EventName = "lead" | "whatsapp_click" | "trial_open" | "trial_redirect" | "calculator_use";
 
 /** Envia um evento para todas as ferramentas configuradas. */
 export function trackEvent(name: EventName, params: Record<string, string | number> = {}) {
