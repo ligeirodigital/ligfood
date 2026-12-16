@@ -1,0 +1,53 @@
+/** Planos do LigFood — usados na home e na página /planos. */
+export const plans = [
+  {
+    name: "Essencial",
+    price: "69",
+    desc: "Ideal para pequenos restaurantes.",
+    features: [
+      "Cardápio Digital",
+      "Pedidos ilimitados",
+      "Atendimento automático básico",
+      "Dashboard",
+      "Relatórios básicos",
+      "Suporte por WhatsApp",
+    ],
+    cta: "Começar Agora",
+    highlight: false,
+  },
+  {
+    name: "Pro",
+    price: "99",
+    desc: "Para quem quer escalar as vendas.",
+    features: [
+      "Tudo do Essencial",
+      "Atendimento inteligente com IA",
+      "Integração com iFood e 99food",
+      "Carrinho automático",
+      "Upsell automático",
+      "Cupons",
+      "Relatórios avançados",
+      "Personalização completa",
+      "Prioridade no suporte",
+    ],
+    cta: "Assinar Plano Pro",
+    highlight: true,
+  },
+  {
+    name: "Enterprise",
+    price: "149",
+    desc: "Para redes e operações complexas.",
+    features: [
+      "Tudo do Pro",
+      "Integração com iFood e 99food",
+      "Multiunidades",
+      "Multiatendentes",
+      "API / Webhooks",
+      "Integrações personalizadas",
+      "Recursos exclusivos",
+      "Suporte prioritário",
+    ],
+    cta: "Falar com especialista",
+    highlight: false,
+  },
+];
