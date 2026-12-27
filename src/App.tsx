@@ -13,6 +13,8 @@ const Privacidade = lazy(() => import("@/pages/Privacidade"));
 const Termos = lazy(() => import("@/pages/Termos"));
 const Documentacao = lazy(() => import("@/pages/Documentacao"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
+const Cardapio = lazy(() => import("@/pages/cardapio/Cardapio"));
+const Painel = lazy(() => import("@/pages/painel/Painel"));
 
 const queryClient = new QueryClient();
 
@@ -50,6 +52,8 @@ const App = () => (
             <Route path="/privacidade" element={<Privacidade />} />
             <Route path="/termos" element={<Termos />} />
             <Route path="/documentacao" element={<Documentacao />} />
+            <Route path="/painel" element={<Painel />} />
+            <Route path="/:slug" element={<Cardapio />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

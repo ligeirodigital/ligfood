@@ -1,0 +1,78 @@
+export type Slot = { open: string; close: string };
+export type Hours = Partial<Record<"0" | "1" | "2" | "3" | "4" | "5" | "6", Slot[]>>;
+export type PaymentMethod = "pix" | "cartao" | "dinheiro";
+
+export type Restaurant = {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string | null;
+  whatsapp: string | null;
+  address: string | null;
+  logo_url: string | null;
+  cover_url: string | null;
+  primary_color: string;
+  accepts_delivery: boolean;
+  accepts_pickup: boolean;
+  min_order: number;
+  avg_minutes: number | null;
+  payment_methods: PaymentMethod[];
+  hours: Hours;
+  force_status: "open" | "closed" | null;
+  bot_enabled: boolean;
+  bot_instructions: string | null;
+  active: boolean;
+};
+
+export type Category = { id: string; restaurant_id: string; name: string; position: number; active: boolean };
+
+export type OptionGroup = { name: string; min: number; max: number; options: { name: string; price: number }[] };
+
+export type Product = {
+  id: string;
+  restaurant_id: string;
+  category_id: string | null;
+  name: string;
+  description: string | null;
+  price: number;
+  image_url: string | null;
+  available: boolean;
+  position: number;
+  option_groups: OptionGroup[];
+};
+
+export type Zone = { id: string; restaurant_id: string; name: string; fee: number; active: boolean };
+
+export type OrderStatus = "new" | "preparing" | "ready" | "out_for_delivery" | "delivered" | "cancelled";
+
+export type OrderItem = {
+  product_id: string;
+  name: string;
+  quantity: number;
+  unit_price: number;
+  total: number;
+  options: { group: string; option: string; price: number }[];
+  notes: string;
+};
+
+export type Order = {
+  id: string;
+  restaurant_id: string;
+  number: number;
+  status: OrderStatus;
+  channel: "cardapio" | "whatsapp" | "painel";
+  customer_name: string;
+  customer_phone: string;
+  fulfillment: "delivery" | "pickup";
+  address: string | null;
+  zone_name: string | null;
+  items: OrderItem[];
+  subtotal: number;
+  delivery_fee: number;
+  total: number;
+  payment_method: PaymentMethod;
+  change_for: number | null;
+  notes: string | null;
+  created_at: string;
+  status_changed_at: string;
+};
