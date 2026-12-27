@@ -15,6 +15,7 @@ export type Restaurant = {
   accepts_delivery: boolean;
   accepts_pickup: boolean;
   min_order: number;
+  free_delivery_above: number | null;
   avg_minutes: number | null;
   payment_methods: PaymentMethod[];
   hours: Hours;
@@ -35,6 +36,7 @@ export type Product = {
   name: string;
   description: string | null;
   price: number;
+  compare_at_price: number | null;
   image_url: string | null;
   available: boolean;
   position: number;

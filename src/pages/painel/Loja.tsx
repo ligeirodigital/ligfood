@@ -41,6 +41,7 @@ export default function Loja({ restaurant, onSaved }: { restaurant: Restaurant; 
       accepts_delivery: r.accepts_delivery,
       accepts_pickup: r.accepts_pickup,
       min_order: Number(r.min_order) || 0,
+      free_delivery_above: r.free_delivery_above ? Number(r.free_delivery_above) : null,
       avg_minutes: r.avg_minutes ? Number(r.avg_minutes) : null,
       payment_methods: r.payment_methods,
       hours: r.hours,
@@ -141,6 +142,9 @@ export default function Loja({ restaurant, onSaved }: { restaurant: Restaurant; 
           </div>
         </div>
         <Field label="Pedido mínimo (R$)"><Input type="number" min={0} step="0.01" value={r.min_order} onChange={(e) => set({ min_order: Number(e.target.value) })} /></Field>
+        <Field label="Frete grátis a partir de (R$)" hint="Deixe vazio para não oferecer">
+          <Input type="number" min={0} step="0.01" value={r.free_delivery_above ?? ""} onChange={(e) => set({ free_delivery_above: e.target.value ? Number(e.target.value) : null })} />
+        </Field>
         <Field label="Tempo médio de preparo/entrega (min)"><Input type="number" min={5} max={240} value={r.avg_minutes ?? ""} onChange={(e) => set({ avg_minutes: e.target.value ? Number(e.target.value) : null })} /></Field>
       </section>
 

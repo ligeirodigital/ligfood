@@ -153,6 +153,9 @@ export default function Cardapio() {
               </span>
             )}
             {rest.min_order > 0 && <span className="px-2.5 py-1 rounded-full bg-secondary">Pedido mínimo {brl(rest.min_order)}</span>}
+            {rest.accepts_delivery && rest.free_delivery_above && (
+              <span className="px-2.5 py-1 rounded-full bg-primary/10 text-primary">Frete grátis acima de {brl(rest.free_delivery_above)}</span>
+            )}
           </div>
         </div>
       </header>
@@ -201,6 +204,9 @@ export default function Cardapio() {
                         <>
                           {p.option_groups?.some((gr) => gr.options.some((o) => o.price > 0)) && (
                             <span className="text-xs font-semibold text-muted-foreground mr-1">a partir de</span>
+                          )}
+                          {p.compare_at_price && Number(p.compare_at_price) > Number(p.price) && (
+                            <span className="text-xs font-semibold text-muted-foreground line-through mr-1.5">{brl(p.compare_at_price)}</span>
                           )}
                           {brl(p.price)}
                         </>
@@ -338,7 +344,12 @@ function ProductDialog({
           <div className="p-5">
             <Dialog.Title className="text-2xl font-display font-black">{product.name}</Dialog.Title>
             {product.description && <Dialog.Description className="text-muted-foreground mt-1">{product.description}</Dialog.Description>}
-            <div className="font-bold text-primary mt-2">{brl(product.price)}</div>
+            <div className="font-bold text-primary mt-2">
+              {product.compare_at_price && Number(product.compare_at_price) > Number(product.price) && (
+                <span className="text-sm font-semibold text-muted-foreground line-through mr-2">{brl(product.compare_at_price)}</span>
+              )}
+              {brl(product.price)}
+            </div>
 
             {groups.map((g) => {
               const sel = chosen.filter((c) => c.group === g.name);
@@ -454,7 +465,9 @@ function Checkout({
 
   const subtotal = cart.reduce((s, i) => s + i.unit * i.quantity, 0);
   const zone = zones.find((z) => z.id === zoneId);
-  const fee = fulfillment === "delivery" ? Number(zone?.fee || 0) : 0;
+  const freeAbove = rest.free_delivery_above ? Number(rest.free_delivery_above) : null;
+  const freeShipping = fulfillment === "delivery" && freeAbove !== null && subtotal >= freeAbove;
+  const fee = fulfillment === "delivery" && !freeShipping ? Number(zone?.fee || 0) : 0;
   const total = subtotal + fee;
   const belowMin = subtotal < Number(rest.min_order || 0);
 
@@ -595,7 +608,15 @@ function Checkout({
 
             <div className="rounded-2xl bg-secondary p-4 text-sm space-y-1">
               <div className="flex justify-between"><span>Subtotal</span><span>{brl(subtotal)}</span></div>
-              {fulfillment === "delivery" && <div className="flex justify-between"><span>Entrega</span><span>{zone ? brl(fee) : "—"}</span></div>}
+              {fulfillment === "delivery" && (
+                <div className="flex justify-between">
+                  <span>Entrega</span>
+                  <span>{freeShipping ? <strong className="text-green-700">Grátis</strong> : zone ? brl(fee) : "—"}</span>
+                </div>
+              )}
+              {fulfillment === "delivery" && freeAbove !== null && !freeShipping && (
+                <p className="text-xs text-primary">Faltam {brl(freeAbove - subtotal)} para o frete grátis</p>
+              )}
               <div className="flex justify-between font-black text-base pt-1"><span>Total</span><span>{brl(total)}</span></div>
               {belowMin && <p className="text-red-600 text-xs">Pedido mínimo: {brl(rest.min_order)}</p>}
             </div>

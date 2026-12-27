@@ -104,6 +104,7 @@ export default function CardapioEditor({ restaurant }: { restaurant: Restaurant 
                 <button className="flex-1 min-w-0 text-left" onClick={() => setEditing(p)}>
                   <div className={cn("font-semibold truncate", !p.available && "line-through opacity-60")}>{p.name}</div>
                   <div className="text-xs text-muted-foreground">
+                    {p.compare_at_price && Number(p.compare_at_price) > Number(p.price) && <span className="line-through mr-1">{brl(p.compare_at_price)}</span>}
                     {brl(p.price)}{p.option_groups?.length ? ` · ${p.option_groups.length} grupo(s) de opções` : ""}
                   </div>
                 </button>
@@ -138,6 +139,7 @@ function ProductForm({
   const [name, setName] = useState(initial.name || "");
   const [description, setDescription] = useState(initial.description || "");
   const [price, setPrice] = useState(moneyStr(initial.price || 0));
+  const [comparePrice, setComparePrice] = useState(initial.compare_at_price ? moneyStr(initial.compare_at_price) : "");
   const [categoryId, setCategoryId] = useState(initial.category_id || "");
   const [image, setImage] = useState<string | null>(initial.image_url || null);
   const [available, setAvailable] = useState(initial.available ?? true);
@@ -161,6 +163,7 @@ function ProductForm({
       name: name.trim(),
       description: description.trim() || null,
       price: parseMoney(price),
+      compare_at_price: comparePrice && parseMoney(comparePrice) > parseMoney(price) ? parseMoney(comparePrice) : null,
       category_id: categoryId || null,
       image_url: image,
       available,
@@ -201,9 +204,10 @@ function ProductForm({
               </div>
             </div>
             <Field label="Descrição"><Textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={600} rows={2} /></Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <Field label="Preço (R$)"><Input value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d,.]/g, ""))} inputMode="decimal" /></Field>
-              <Field label="Categoria">
+              <Field label="Preço “de” (riscado)"><Input value={comparePrice} placeholder="opcional" onChange={(e) => setComparePrice(e.target.value.replace(/[^\d,.]/g, ""))} inputMode="decimal" /></Field>
+              <Field label="Categoria" className="col-span-3 sm:col-span-1">
                 <select className={selectCls} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                   <option value="">Sem categoria</option>
                   {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
