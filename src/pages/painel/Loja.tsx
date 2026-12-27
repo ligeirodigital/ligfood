@@ -46,7 +46,6 @@ export default function Loja({ restaurant, onSaved }: { restaurant: Restaurant; 
       payment_methods: r.payment_methods,
       hours: r.hours,
       force_status: r.force_status,
-      bot_instructions: r.bot_instructions?.trim() || null,
     };
     const { data, error } = await lf.from("restaurants").update(row).eq("id", r.id).select("*").single();
     setBusy(false);
@@ -148,14 +147,6 @@ export default function Loja({ restaurant, onSaved }: { restaurant: Restaurant; 
         <Field label="Tempo médio de preparo/entrega (min)"><Input type="number" min={5} max={240} value={r.avg_minutes ?? ""} onChange={(e) => set({ avg_minutes: e.target.value ? Number(e.target.value) : null })} /></Field>
       </section>
 
-      <section className="surface p-4 space-y-3">
-        <h3 className="text-lg md:text-lg">Atendente de WhatsApp com IA</h3>
-        <p className="text-sm text-muted-foreground">
-          Em preparação. Escreva aqui o que o atendente precisa saber (tom de voz, perguntas frequentes, regras da casa). O cardápio, os horários e as taxas ele já lê sozinho.
-        </p>
-        <Textarea rows={5} value={r.bot_instructions || ""} onChange={(e) => set({ bot_instructions: e.target.value })}
-          placeholder="Ex.: Somos uma casa de carne de sol em Fortaleza. Responder de forma simpática e curta..." />
-      </section>
 
       <div className="sticky bottom-4">
         <Button className="w-full h-12" onClick={save} disabled={busy}>{busy ? "Salvando..." : "Salvar alterações"}</Button>

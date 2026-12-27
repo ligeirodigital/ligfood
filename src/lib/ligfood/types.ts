@@ -22,6 +22,9 @@ export type Restaurant = {
   force_status: "open" | "closed" | null;
   bot_enabled: boolean;
   bot_instructions: string | null;
+  wa_instance?: string | null;
+  wa_status?: string;
+  wa_number?: string | null;
   active: boolean;
 };
 
