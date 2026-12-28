@@ -124,14 +124,14 @@ export default function WhatsApp({ restaurant, onSaved }: { restaurant: Restaura
         <section className="surface p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Bot className="size-5 text-primary" />
-            <h3 className="text-lg md:text-lg flex-1">Atendente com IA</h3>
+            <h3 className="text-lg md:text-lg flex-1">Atendente automático</h3>
             <Toggle checked={botOn} onChange={(v) => { setBotOn(v); void saveBot({ bot_enabled: v }); }} label={botOn ? "Ligado" : "Desligado"} />
           </div>
           <p className="text-sm text-muted-foreground">
-            Responde sozinho com base no cardápio, horários, taxas e status do pedido, e manda o link para o cliente pedir. Quando alguém do restaurante responde pelo celular, ele pausa por 12 horas naquela conversa.
+            Responde sozinho saudações, cardápio, horário, entrega e taxas, tempo médio, retirada, pagamento e andamento do pedido, sempre com o link para pedir. "Atendente", reclamação ou cancelamento chamam a equipe. Quando alguém do restaurante responde pelo celular, ele pausa por 12 horas naquela conversa.
           </p>
           <Textarea rows={5} value={instr} onChange={(e) => setInstr(e.target.value)}
-            placeholder="Orientações extras (opcional). Ex.: tom de voz, perguntas frequentes, regras da casa." />
+            placeholder="Orientações para a IA (opcional, só vale com a chave do Gemini). Ex.: tom de voz, perguntas frequentes, regras da casa." />
           <Button size="sm" variant="secondary" onClick={() => saveBot({ bot_instructions: instr.trim() || null })}>Salvar orientações</Button>
         </section>
 

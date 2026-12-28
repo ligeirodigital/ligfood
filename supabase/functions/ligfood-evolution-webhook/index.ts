@@ -4,6 +4,7 @@
 // deno-lint-ignore-file no-explicit-any
 import postgres from "npm:postgres@3.4.4";
 import { cfg, sendText } from "../_shared/evo.ts";
+import { AUDIO_REPLY, buildReply, detectIntents, fallbackReply, isCloser } from "../_shared/botRules.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 2, prepare: false });
@@ -105,22 +106,58 @@ async function handleInbound(r: any, phone: string, msgId: number) {
   const [ct] = await sql`select bot_paused_until from ligfood.wa_contacts where restaurant_id = ${r.id} and phone = ${phone}`;
   if (ct?.bot_paused_until && new Date(ct.bot_paused_until) > new Date()) return;
 
-  const rows = await sql`select direction, body from ligfood.wa_messages where restaurant_id = ${r.id} and phone = ${phone}
+  const rows = await sql`select direction, author, body, created_at from ligfood.wa_messages where restaurant_id = ${r.id} and phone = ${phone}
     and body is not null and created_at > now() - interval '12 hours' order by id desc limit 16`;
-  const history = rows.reverse().map((m: any) => ({ role: m.direction === "in" ? "user" : "assistant", content: String(m.body) }));
+  const recent = [...rows].reverse();
+  // Mensagens do cliente desde a última resposta da loja (o cliente costuma mandar em partes).
+  const lastOutIdx = recent.map((m: any) => m.direction).lastIndexOf("out");
+  const burst = recent.slice(lastOutIdx + 1).filter((m: any) => m.direction === "in").map((m: any) => String(m.body)).join("\n");
+
+  // 1) Respostas prontas (sem IA): saudação, cardápio, horário, entrega, tempo, retirada, pagamento, pedido.
+  const [[open], zones, orders] = await Promise.all([
+    sql`select ligfood.is_open(${r.id}) as v`,
+    sql`select name, fee from ligfood.delivery_zones where restaurant_id = ${r.id} and active order by fee, name`,
+    sql`select id, number, status from ligfood.orders where restaurant_id = ${r.id}
+         and (customer_phone = ${phone} or '55' || customer_phone = ${phone}) and created_at > now() - interval '2 days' order by created_at desc limit 1`,
+  ]);
+  const link = `${SITE}/${rest.slug}`;
+  const rule = buildReply(detectIntents(burst), rest, { open: !!open.v, link, zones, orders, trackBase: `${SITE}/${rest.slug}/pedido/` });
+  if (rule) {
+    await sendText(sql, rest, phone, rule.text, "bot");
+    if (rule.handoff) await pause(r.id, phone);
+    return;
+  }
+
+  // 2) Sem palavra conhecida: com chave da IA, a IA responde; sem chave, mensagem de boas-vindas com o link
+  //    (no máximo uma vez a cada 30 min por cliente, para não ficar repetindo).
+  if (/^\s*(\[áudio\]\s*)+$/.test(burst)) {
+    await sendText(sql, rest, phone, `${AUDIO_REPLY}\n${link}`, "bot");
+    return;
+  }
+  if (isCloser(burst)) return; // "ok", "obrigado", figurinha: não precisa responder
+  const hasAi = !!(Deno.env.get("GEMINI_API_KEY") || (await cfg(sql, "gemini_api_key")));
+  if (!hasAi) {
+    const lastBot = recent.filter((m: any) => m.direction === "out" && m.author === "bot").pop();
+    if (lastBot && Date.now() - new Date(lastBot.created_at).getTime() < 30 * 60_000) return;
+    await sendText(sql, rest, phone, fallbackReply(rest, link), "bot");
+    return;
+  }
+  const history = recent.map((m: any) => ({ role: m.direction === "in" ? "user" : "assistant", content: String(m.body) }));
   const ai = await aiReply(await buildContext(rest, phone), history);
   if (ai.error || !ai.text) {
     console.error("ia", ai.error);
-    await sql`insert into ligfood.wa_messages (restaurant_id, phone, direction, author, body) values (${r.id}, ${phone}, 'out', 'sistema', ${"[atendente IA não respondeu: " + (ai.error ?? "vazio") + "]"})`;
+    await sendText(sql, rest, phone, fallbackReply(rest, link), "bot");
     return;
   }
   let text = ai.text;
   const handoff = /\[ATENDENTE\]/i.test(text);
   text = text.replace(/\[ATENDENTE\]/gi, "").trim();
   if (text) await sendText(sql, rest, phone, text, "bot");
-  if (handoff) {
-    await sql`update ligfood.wa_contacts set bot_paused_until = now() + make_interval(hours => ${PAUSE_HOURS}) where restaurant_id = ${r.id} and phone = ${phone}`;
-  }
+  if (handoff) await pause(r.id, phone);
+}
+
+async function pause(restaurantId: string, phone: string) {
+  await sql`update ligfood.wa_contacts set bot_paused_until = now() + make_interval(hours => ${PAUSE_HOURS}) where restaurant_id = ${restaurantId} and phone = ${phone}`;
 }
 
 Deno.serve(async (req) => {
