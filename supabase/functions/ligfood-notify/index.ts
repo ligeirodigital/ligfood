@@ -8,7 +8,7 @@ import { cfg, sendText } from "../_shared/evo.ts";
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false });
 const SITE = "https://ligfood.vercel.app";
 const brl = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const PAY: Record<string, string> = { pix: "Pix", cartao: "Cartão na entrega", dinheiro: "Dinheiro", online: "Pago online (Pix/cartão)" };
+const PAY: Record<string, string> = { pix: "Pix", cartao: "Cartão na entrega", dinheiro: "Dinheiro", online: "Online (Pix/cartão) — confira \"Pago\" no painel antes de enviar" };
 const firstName = (n: string) => {
   const w = (n ?? "").trim().split(/\s+/)[0] ?? "";
   return /^[A-Za-zÀ-ÖØ-öø-ÿ]{2,20}$/.test(w) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "";
