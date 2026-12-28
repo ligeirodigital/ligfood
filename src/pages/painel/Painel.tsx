@@ -17,6 +17,7 @@ import Loja from "./Loja";
 import Admin from "./Admin";
 import WhatsApp from "./WhatsApp";
 import { selectCls } from "./shared";
+import { registerPanelApp } from "./kitchen";
 
 type Tab = "pedidos" | "cardapio" | "entrega" | "whatsapp" | "loja" | "admin";
 const SEL_KEY = "ligfood_painel_restaurante";
@@ -25,6 +26,7 @@ export default function Painel() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [recovery, setRecovery] = useState(false);
 
+  useEffect(() => registerPanelApp(), []);
   useEffect(() => {
     void lf.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = lf.auth.onAuthStateChange((ev, s) => {
@@ -39,6 +41,10 @@ export default function Painel() {
       <Helmet>
         <title>Painel — LigFood</title>
         <meta name="robots" content="noindex" />
+        <meta name="theme-color" content="#1A1A1A" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="LigFood" />
       </Helmet>
       {session === undefined ? (
         <div className="min-h-screen flex items-center justify-center"><div className="size-5 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>
@@ -82,6 +88,7 @@ function Dashboard({ session }: { session: Session }) {
   const [tab, setTab] = useState<Tab>("pedidos");
 
   const load = useCallback(async () => {
+    await lf.rpc("claim_invites"); // convites feitos pelo admin para este e-mail viram acesso
     const [{ data: adm }, { data: mem }] = await Promise.all([
       lf.rpc("is_admin"),
       lf.from("members").select("restaurant_id, role").eq("user_id", session.user.id),

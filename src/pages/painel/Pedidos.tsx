@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Bell, BellOff, Bike, ChevronRight, MessageCircle, Printer, Store, X } from "lucide-react";
+import { Bell, BellOff, Bike, ChefHat, ChevronRight, MessageCircle, Monitor, Printer, Store, X } from "lucide-react";
 import { lf } from "@/integrations/supabase/ligfood";
 import type { Order, OrderStatus, Restaurant } from "@/lib/ligfood/types";
-import { PAYMENT_LABEL, brl, maskPhone, minutesSince, orderText, waLink } from "@/lib/ligfood/format";
+import { PAYMENT_LABEL, brl, maskPhone, minutesSince, waLink } from "@/lib/ligfood/format";
 import { Button } from "@/components/ui/button";
+import { useAlarm, useTitleBadge, useWakeLock } from "./kitchen";
 import { cn } from "@/lib/utils";
 
 const COLUMNS: { status: OrderStatus; title: string; tone: string }[] = [
@@ -43,38 +44,14 @@ function customerMessage(o: Order, r: Restaurant) {
   }
 }
 
-/** Bipe curto gerado no navegador (sem arquivo de áudio). */
-function useBeep() {
-  const ctx = useRef<AudioContext | null>(null);
-  const unlock = useCallback(() => {
-    if (!ctx.current) ctx.current = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    void ctx.current.resume();
-  }, []);
-  const beep = useCallback(() => {
-    const c = ctx.current;
-    if (!c) return;
-    [0, 0.25, 0.5].forEach((t) => {
-      const o = c.createOscillator();
-      const g = c.createGain();
-      o.type = "sine";
-      o.frequency.value = 880;
-      g.gain.setValueAtTime(0.0001, c.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.4, c.currentTime + t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + t + 0.2);
-      o.connect(g).connect(c.destination);
-      o.start(c.currentTime + t);
-      o.stop(c.currentTime + t + 0.22);
-    });
-  }, []);
-  return { unlock, beep };
-}
-
 export default function Pedidos({ restaurant }: { restaurant: Restaurant }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [sound, setSound] = useState(false);
   const [, tick] = useState(0);
   const [live, setLive] = useState(false);
-  const { unlock, beep } = useBeep();
+  const { unlock, ring: beep } = useAlarm();
+  const [keepAwake, setKeepAwake] = useState(() => localStorage.getItem("ligfood_keep_awake") !== "0");
+  const awake = useWakeLock(keepAwake);
   const soundRef = useRef(sound);
   soundRef.current = sound;
   const known = useRef<Set<string>>(new Set());
@@ -119,9 +96,10 @@ export default function Pedidos({ restaurant }: { restaurant: Restaurant }) {
 
   // Enquanto houver pedido novo sem aceitar, lembra com bipe a cada 15 s
   const pending = orders.filter((o) => o.status === "new").length;
+  useTitleBadge(pending);
   useEffect(() => {
     if (!sound || !pending) return;
-    const t = setInterval(beep, 15000);
+    const t = setInterval(beep, 10000);
     return () => clearInterval(t);
   }, [sound, pending, beep]);
 
@@ -159,6 +137,10 @@ export default function Pedidos({ restaurant }: { restaurant: Restaurant }) {
         >
           {sound ? <><Bell /> Som ligado</> : <><BellOff /> Ativar som de novos pedidos</>}
         </Button>
+        <Button variant="ghost" size="sm" onClick={() => { const v = !keepAwake; setKeepAwake(v); localStorage.setItem("ligfood_keep_awake", v ? "1" : "0"); }}
+          title="Impede o tablet/celular de apagar a tela">
+          <Monitor /> {keepAwake ? (awake ? "Tela sempre acesa" : "Tela acesa (toque na tela)") : "Deixar tela acesa"}
+        </Button>
         <span className={cn("text-xs flex items-center gap-1.5", live ? "text-success" : "text-muted-foreground")}>
           <span className={cn("size-2 rounded-full", live ? "bg-success animate-pulse" : "bg-muted-foreground")} />
           {live ? "Ao vivo" : "Atualizando a cada 20 s"}
@@ -169,6 +151,12 @@ export default function Pedidos({ restaurant }: { restaurant: Restaurant }) {
         </span>
       </div>
 
+      {!sound && (
+        <button onClick={() => { unlock(); setSound(true); setTimeout(beep, 50); }}
+          className="w-full mb-4 rounded-2xl border-2 border-warning bg-warning/10 text-warning font-bold py-3 flex items-center justify-center gap-2">
+          <BellOff className="size-5" /> Toque aqui para ligar o alarme de pedido novo
+        </button>
+      )}
       <div className="flex gap-4 overflow-x-auto pb-4 snap-x">
         {COLUMNS.filter((c) => c.status !== "out_for_delivery" || restaurant.accepts_delivery).map((c) => (
           <section key={c.status} className="w-[300px] shrink-0 snap-start">
@@ -235,7 +223,10 @@ function OrderCard({ o, r, onMove }: { o: Order; r: Restaurant; onMove: (o: Orde
             <MessageCircle />
           </a>
         </Button>
-        <Button size="sm" variant="outline" title="Imprimir" onClick={() => printOrder(o, r)}>
+        <Button size="sm" variant="outline" title="Imprimir comanda da cozinha" onClick={() => printTicket(o, r, "cozinha")}>
+          <ChefHat />
+        </Button>
+        <Button size="sm" variant="outline" title={o.fulfillment === "delivery" ? "Imprimir via de entrega" : "Imprimir via do balcão"} onClick={() => printTicket(o, r, "entrega")}>
           <Printer />
         </Button>
         {o.status !== "delivered" && (
@@ -250,13 +241,33 @@ function OrderCard({ o, r, onMove }: { o: Order; r: Restaurant; onMove: (o: Orde
   );
 }
 
-function printOrder(o: Order, r: Restaurant) {
-  const w = window.open("", "_blank", "width=380,height=600");
+function printTicket(o: Order, r: Restaurant, kind: "cozinha" | "entrega") {
+  const w = window.open("", "_blank", "width=380,height=640");
   if (!w) return;
-  const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido #${o.number}</title>
-<style>body{font:13px/1.4 monospace;width:72mm;margin:0 auto;padding:8px}pre{white-space:pre-wrap;margin:0}</style></head>
-<body><pre>${esc(orderText(o, r.name).replace(/\*/g, ""))}\n\n${new Date(o.created_at).toLocaleString("pt-BR")}</pre>
-<script>window.onload=()=>{window.print();setTimeout(()=>window.close(),300)}</script></body></html>`);
+  const esc = (v: string) => v.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+  const when = new Date(o.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const tipo = o.fulfillment === "delivery" ? "ENTREGA" : "RETIRADA";
+  let body: string;
+  if (kind === "cozinha") {
+    const items = o.items.map((it) => `<div class="it"><b>${it.quantity}x ${esc(it.name)}</b>${it.options.map((op) => `<div class="op">• ${esc(op.option)}</div>`).join("")}${it.notes ? `<div class="obs">OBS: ${esc(it.notes)}</div>` : ""}</div>`).join("");
+    body = `<h1>#${o.number}</h1><div class="c">COZINHA · ${tipo}</div><div class="c">${when}</div><hr>${items}${o.notes ? `<hr><div class="obs">OBS DO PEDIDO: ${esc(o.notes)}</div>` : ""}`;
+  } else {
+    const items = o.items.map((it) => `<div class="row"><span>${it.quantity}x ${esc(it.name)}${it.options.length ? ` (${esc(it.options.map((x) => x.option).join(", "))})` : ""}</span><span>${brl(it.total)}</span></div>`).join("");
+    const pay = `${PAYMENT_LABEL[o.payment_method]}${o.change_for ? ` · TROCO PARA ${brl(o.change_for)} (devolver ${brl(Number(o.change_for) - Number(o.total))})` : ""}`;
+    body = `<div class="c"><b>${esc(r.name)}</b></div><h1>#${o.number}</h1><div class="c">${tipo} · ${when}</div><hr>
+<div><b>${esc(o.customer_name)}</b></div><div>${maskPhone(o.customer_phone)}</div>
+${o.fulfillment === "delivery" ? `<div class="addr">${esc(o.address ?? "")}</div><div>${esc(o.zone_name ?? "")}</div>` : ""}
+<hr>${items}<hr>
+<div class="row"><span>Subtotal</span><span>${brl(o.subtotal)}</span></div>
+${o.fulfillment === "delivery" ? `<div class="row"><span>Entrega</span><span>${Number(o.delivery_fee) ? brl(o.delivery_fee) : "Grátis"}</span></div>` : ""}
+<div class="row tot"><span>TOTAL</span><span>${brl(o.total)}</span></div>
+<div class="pay">${esc(pay)}</div>${o.notes ? `<hr><div>Obs: ${esc(o.notes)}</div>` : ""}`;
+  }
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>#${o.number} ${kind}</title>
+<style>@page{margin:0}body{font:14px/1.35 Arial,Helvetica,sans-serif;width:72mm;margin:0 auto;padding:6px;color:#000}
+h1{font-size:34px;text-align:center;margin:4px 0}.c{text-align:center}hr{border:0;border-top:1px dashed #000;margin:8px 0}
+.it{font-size:17px;margin:6px 0}.op{font-size:15px;padding-left:10px}.obs{font-size:15px;font-weight:bold;padding-left:10px}
+.row{display:flex;justify-content:space-between;gap:8px}.tot{font-size:18px;font-weight:bold;margin-top:4px}.addr{font-size:16px;font-weight:bold}.pay{margin-top:6px;font-weight:bold}</style></head>
+<body>${body}<script>window.onload=()=>{window.print();setTimeout(()=>window.close(),400)}</script></body></html>`);
   w.document.close();
 }
