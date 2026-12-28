@@ -534,7 +534,22 @@ function Checkout({
   const freeAbove = rest.free_delivery_above ? Number(rest.free_delivery_above) : null;
   const freeShipping = fulfillment === "delivery" && freeAbove !== null && subtotal >= freeAbove;
   const fee = fulfillment === "delivery" && !freeShipping ? Number(zone?.fee || 0) : 0;
-  const total = subtotal + fee;
+  const [coupon, setCoupon] = useState("");
+  const [applied, setApplied] = useState<{ code: string; discount: number } | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  async function applyCoupon(code = coupon) {
+    const c = code.trim().toUpperCase();
+    if (!c) return;
+    setCouponBusy(true);
+    const { data, error } = await lf.rpc("check_coupon", { p_slug: rest.slug, p_code: c, p_subtotal: subtotal });
+    setCouponBusy(false);
+    if (error) { setApplied(null); return toast.error(friendlyError(error)); }
+    setApplied({ code: c, discount: Number(data) || 0 });
+  }
+  // Mudou o carrinho: recalcula o desconto do cupom aplicado.
+  useEffect(() => { if (applied) void applyCoupon(applied.code); }, [subtotal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const discount = applied?.discount ?? 0;
+  const total = subtotal - discount + fee;
   const belowMin = subtotal < Number(rest.min_order || 0);
 
   async function submit(e: React.FormEvent) {
@@ -552,6 +567,7 @@ function Checkout({
       zone_id: fulfillment === "delivery" ? zoneId : null,
       address: fulfillment === "delivery" ? fullAddress.trim() : null,
       payment_method: pay,
+      coupon: applied?.code ?? null,
       change_for: pay === "dinheiro" && change ? Number(change.replace(",", ".")) : null,
       notes: notes.trim() || null,
       items: cart.map((i) => ({ product_id: i.product_id, quantity: i.quantity, notes: i.notes, options: i.options.map(({ group, option }) => ({ group, option })) })),
@@ -685,6 +701,13 @@ function Checkout({
                 </div>
               )}
               <div>
+                <Label htmlFor="cupom">Cupom de desconto</Label>
+                <div className="flex gap-2 mt-1">
+                  <Input id="cupom" value={coupon} onChange={(e) => { setCoupon(e.target.value.toUpperCase()); if (applied) setApplied(null); }} placeholder="Tem um cupom?" autoCapitalize="characters" />
+                  <Button type="button" variant="outline" disabled={!coupon.trim() || couponBusy} onClick={() => applyCoupon()}>{applied ? "Aplicado ✓" : "Aplicar"}</Button>
+                </div>
+              </div>
+              <div>
                 <Label htmlFor="obsg">Observações do pedido (opcional)</Label>
                 <Input id="obsg" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} className="mt-1" />
               </div>
@@ -692,6 +715,7 @@ function Checkout({
 
             <div className="rounded-2xl bg-secondary p-4 text-sm space-y-1">
               <div className="flex justify-between"><span>Subtotal</span><span>{brl(subtotal)}</span></div>
+              {applied && <div className="flex justify-between text-green-700"><span>Cupom {applied.code}</span><span>− {brl(discount)}</span></div>}
               {fulfillment === "delivery" && (
                 <div className="flex justify-between">
                   <span>Entrega</span>

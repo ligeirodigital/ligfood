@@ -14,6 +14,8 @@ type Tracking = {
   fulfillment: "delivery" | "pickup";
   total: number;
   delivery_fee: number;
+  discount: number;
+  coupon_code: string | null;
   payment_method: PaymentMethod;
   created_at: string;
   status_changed_at: string;
@@ -127,6 +129,7 @@ export default function Pedido() {
           </ul>
           <div className="border-t border-border mt-3 pt-3 space-y-1">
             {o.fulfillment === "delivery" && <div className="flex justify-between"><span>Entrega ({o.zone_name})</span><span>{Number(o.delivery_fee) ? brl(o.delivery_fee) : "Grátis"}</span></div>}
+            {Number(o.discount) > 0 && <div className="flex justify-between text-green-700"><span>Cupom {o.coupon_code}</span><span>− {brl(o.discount)}</span></div>}
             <div className="flex justify-between font-black text-base"><span>Total</span><span>{brl(o.total)}</span></div>
             <div className="text-muted-foreground">Pagamento: {PAYMENT_LABEL[o.payment_method]}</div>
           </div>

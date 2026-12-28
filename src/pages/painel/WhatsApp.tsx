@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Bot, Loader2, PauseCircle, PlayCircle, QrCode, Smartphone, Unplug } from "lucide-react";
+import { Bot, Loader2, PauseCircle, PlayCircle, Plus, QrCode, Smartphone, Trash2, Unplug } from "lucide-react";
 import { lf } from "@/integrations/supabase/ligfood";
-import type { Restaurant } from "@/lib/ligfood/types";
+import type { BotTexts, Restaurant } from "@/lib/ligfood/types";
 import { friendlyError, maskPhone } from "@/lib/ligfood/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,6 +135,8 @@ export default function WhatsApp({ restaurant, onSaved }: { restaurant: Restaura
           <Button size="sm" variant="secondary" onClick={() => saveBot({ bot_instructions: instr.trim() || null })}>Salvar orientações</Button>
         </section>
 
+        <Respostas restaurant={restaurant} onSave={(t) => saveBot({ bot_texts: t })} />
+
         <section className="surface p-4 space-y-3">
           <h3 className="text-lg md:text-lg">Avisos automáticos</h3>
           <Toggle checked={notifyCustomer} label="Avisar o cliente (pedido recebido, aceito, saiu para entrega, pronto, entregue)"
@@ -263,6 +265,49 @@ function Conversas({ restaurantId }: { restaurantId: string }) {
           <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground p-6">Escolha uma conversa</div>
         )}
       </div>
+    </section>
+  );
+}
+
+function Respostas({ restaurant, onSave }: { restaurant: Restaurant; onSave: (t: BotTexts) => void }) {
+  const [t, setT] = useState<BotTexts>(restaurant.bot_texts ?? {});
+  const faq = t.faq ?? [];
+  const setFaq = (f: BotTexts["faq"]) => setT((x) => ({ ...x, faq: f }));
+  const area = (key: "saudacao" | "atendente" | "fallback", label: string, ph: string) => (
+    <label className="block">
+      <span className="text-sm font-semibold">{label}</span>
+      <Textarea rows={3} className="mt-1" value={t[key] ?? ""} placeholder={ph} onChange={(e) => setT((x) => ({ ...x, [key]: e.target.value }))} />
+    </label>
+  );
+  return (
+    <section className="surface p-4 space-y-3">
+      <h3 className="text-lg md:text-lg">Respostas prontas</h3>
+      <p className="text-xs text-muted-foreground">Deixe em branco para usar o texto padrão. Use <code>{"{link}"}</code> para o link do cardápio e <code>{"{nome}"}</code> para o nome do restaurante. Horários, taxas e status do pedido continuam automáticos.</p>
+      {area("saudacao", "Saudação (oi, cardápio, preço...)", "Olá! 👋 Aqui é o {nome}. Veja o cardápio e peça por aqui: {link}")}
+      {area("atendente", "Quando pedem atendente ou reclamam", "Certo! Já chamei alguém da equipe para te responder por aqui. Só um instante 🙏")}
+      {area("fallback", "Quando o atendente não entende", "Olá! Para pedir, é só abrir o cardápio: {link}. Se preferir falar com alguém, digite atendente.")}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-semibold">Perguntas da casa</span>
+          <Button size="sm" variant="secondary" onClick={() => setFaq([...faq, { keywords: "", answer: "" }])}><Plus /> Pergunta</Button>
+        </div>
+        {faq.map((f, i) => (
+          <div key={i} className="rounded-xl border border-border p-3 space-y-2">
+            <div className="flex gap-2">
+              <Input value={f.keywords} placeholder="Palavras, separadas por vírgula (ex.: estacionamento, vaga)"
+                onChange={(e) => setFaq(faq.map((x, k) => (k === i ? { ...x, keywords: e.target.value } : x)))} />
+              <Button size="icon" variant="ghost" aria-label="Remover" onClick={() => setFaq(faq.filter((_, k) => k !== i))}><Trash2 /></Button>
+            </div>
+            <Textarea rows={2} value={f.answer} placeholder="Resposta (ex.: Temos estacionamento gratuito na frente 🚗)"
+              onChange={(e) => setFaq(faq.map((x, k) => (k === i ? { ...x, answer: e.target.value } : x)))} />
+          </div>
+        ))}
+        {!faq.length && <p className="text-xs text-muted-foreground">Ex.: estacionamento, aceita encomenda, tem opção sem lactose, aceita vale-refeição...</p>}
+      </div>
+      <Button size="sm" onClick={() => onSave({
+        saudacao: t.saudacao?.trim() || undefined, atendente: t.atendente?.trim() || undefined, fallback: t.fallback?.trim() || undefined,
+        faq: faq.filter((f) => f.keywords.trim() && f.answer.trim()),
+      })}>Salvar respostas</Button>
     </section>
   );
 }

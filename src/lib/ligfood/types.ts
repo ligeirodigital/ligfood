@@ -16,6 +16,7 @@ export type Restaurant = {
   accepts_pickup: boolean;
   min_order: number;
   free_delivery_above: number | null;
+  bot_texts?: BotTexts;
   avg_minutes: number | null;
   payment_methods: PaymentMethod[];
   hours: Hours;
@@ -78,10 +79,19 @@ export type Order = {
   items: OrderItem[];
   subtotal: number;
   delivery_fee: number;
+  discount: number;
+  coupon_code: string | null;
   total: number;
   payment_method: PaymentMethod;
   change_for: number | null;
   notes: string | null;
   created_at: string;
   status_changed_at: string;
+};
+
+export type BotTexts = { saudacao?: string; atendente?: string; fallback?: string; faq?: { keywords: string; answer: string }[] };
+
+export type Coupon = {
+  id: string; restaurant_id: string; code: string; kind: "percent" | "amount"; value: number; min_subtotal: number;
+  starts_at: string | null; ends_at: string | null; max_uses: number | null; uses: number; active: boolean;
 };

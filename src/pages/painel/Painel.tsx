@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import type { Session } from "@supabase/supabase-js";
 import { toast } from "sonner";
-import { ClipboardList, LogOut, MapPin, MessageCircle, Settings, Shield, UtensilsCrossed } from "lucide-react";
+import { BarChart3, ClipboardList, LogOut, MapPin, MessageCircle, Settings, Shield, Ticket, UtensilsCrossed } from "lucide-react";
 import { lf } from "@/integrations/supabase/ligfood";
 import type { Restaurant } from "@/lib/ligfood/types";
 import { friendlyError } from "@/lib/ligfood/format";
@@ -16,10 +16,12 @@ import Entrega from "./Entrega";
 import Loja from "./Loja";
 import Admin from "./Admin";
 import WhatsApp from "./WhatsApp";
+import Cupons from "./Cupons";
+import Vendas from "./Vendas";
 import { selectCls } from "./shared";
 import { registerPanelApp } from "./kitchen";
 
-type Tab = "pedidos" | "cardapio" | "entrega" | "whatsapp" | "loja" | "admin";
+type Tab = "pedidos" | "cardapio" | "entrega" | "whatsapp" | "cupons" | "vendas" | "loja" | "admin";
 const SEL_KEY = "ligfood_painel_restaurante";
 
 export default function Painel() {
@@ -123,6 +125,8 @@ function Dashboard({ session }: { session: Session }) {
     { id: "cardapio", label: "Cardápio", icon: UtensilsCrossed, show: !!current && role !== "kitchen" },
     { id: "entrega", label: "Entrega", icon: MapPin, show: !!current && role !== "kitchen" },
     { id: "whatsapp", label: "WhatsApp", icon: MessageCircle, show: !!current && role === "owner" },
+    { id: "cupons", label: "Cupons", icon: Ticket, show: !!current && role === "owner" },
+    { id: "vendas", label: "Vendas", icon: BarChart3, show: !!current && role === "owner" },
     { id: "loja", label: "Loja", icon: Settings, show: !!current && role === "owner" },
     { id: "admin", label: "Restaurantes", icon: Shield, show: isAdmin },
   ];
@@ -183,6 +187,8 @@ function Dashboard({ session }: { session: Session }) {
         {current && activeTab === "whatsapp" && (
           <WhatsApp key={current.id} restaurant={current} onSaved={(r) => setRestaurants((l) => l.map((x) => (x.id === r.id ? r : x)))} />
         )}
+        {current && activeTab === "cupons" && <Cupons key={current.id} restaurant={current} />}
+        {current && activeTab === "vendas" && <Vendas key={current.id} restaurant={current} />}
         {activeTab === "admin" && <Admin onChanged={load} />}
       </main>
     </div>

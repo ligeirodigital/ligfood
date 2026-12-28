@@ -4,7 +4,7 @@
 // deno-lint-ignore-file no-explicit-any
 import postgres from "npm:postgres@3.4.4";
 import { cfg, sendText } from "../_shared/evo.ts";
-import { AUDIO_REPLY, buildReply, detectIntents, fallbackReply, isCloser } from "../_shared/botRules.ts";
+import { AUDIO_REPLY, buildReply, detectIntents, fallbackReply, faqAnswers, isCloser } from "../_shared/botRules.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 2, prepare: false });
@@ -121,7 +121,7 @@ async function handleInbound(r: any, phone: string, msgId: number) {
          and (customer_phone = ${phone} or '55' || customer_phone = ${phone}) and created_at > now() - interval '2 days' order by created_at desc limit 1`,
   ]);
   const link = `${SITE}/${rest.slug}`;
-  const rule = buildReply(detectIntents(burst), rest, { open: !!open.v, link, zones, orders, trackBase: `${SITE}/${rest.slug}/pedido/` });
+  const rule = buildReply(detectIntents(burst), rest, { open: !!open.v, link, zones, orders, trackBase: `${SITE}/${rest.slug}/pedido/` }, faqAnswers(burst, rest, link));
   if (rule) {
     await sendText(sql, rest, phone, rule.text, "bot");
     if (rule.handoff) await pause(r.id, phone);

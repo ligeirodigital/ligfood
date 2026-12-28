@@ -210,7 +210,7 @@ function OrderCard({ o, r, onMove }: { o: Order; r: Restaurant; onMove: (o: Orde
           {PAYMENT_LABEL[o.payment_method]}
           {o.change_for ? ` · troco p/ ${brl(o.change_for)}` : ""}
         </span>
-        <span className="font-black">{brl(o.total)}</span>
+        <span className="font-black">{brl(o.total)}{Number(o.discount) > 0 && <span className="block text-[10px] font-semibold text-success text-right">cupom {o.coupon_code}</span>}</span>
       </div>
       <div className="flex gap-1.5 mt-3">
         {next && (
@@ -259,6 +259,7 @@ function printTicket(o: Order, r: Restaurant, kind: "cozinha" | "entrega") {
 ${o.fulfillment === "delivery" ? `<div class="addr">${esc(o.address ?? "")}</div><div>${esc(o.zone_name ?? "")}</div>` : ""}
 <hr>${items}<hr>
 <div class="row"><span>Subtotal</span><span>${brl(o.subtotal)}</span></div>
+${Number(o.discount) ? `<div class="row"><span>Cupom ${esc(o.coupon_code ?? "")}</span><span>- ${brl(o.discount)}</span></div>` : ""}
 ${o.fulfillment === "delivery" ? `<div class="row"><span>Entrega</span><span>${Number(o.delivery_fee) ? brl(o.delivery_fee) : "Grátis"}</span></div>` : ""}
 <div class="row tot"><span>TOTAL</span><span>${brl(o.total)}</span></div>
 <div class="pay">${esc(pay)}</div>${o.notes ? `<hr><div>Obs: ${esc(o.notes)}</div>` : ""}`;

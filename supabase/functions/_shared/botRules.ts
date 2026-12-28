@@ -37,7 +37,18 @@ export type RestaurantInfo = {
   name: string; slug: string; address: string | null; accepts_delivery: boolean; accepts_pickup: boolean;
   min_order: number; free_delivery_above: number | null; avg_minutes: number | null; payment_methods: string[];
   hours: Record<string, Slot[]> | null; force_status: string | null;
+  bot_texts?: { saudacao?: string; atendente?: string; fallback?: string; faq?: { keywords: string; answer: string }[] } | null;
 };
+
+const fill = (t: string, r: RestaurantInfo, link: string) => t.replace(/\{link\}/gi, link).replace(/\{nome\}/gi, r.name).trim();
+
+/** Perguntas próprias do restaurante (ex.: "estacionamento, vaga" → resposta). */
+export function faqAnswers(text: string, r: RestaurantInfo, link: string): string[] {
+  const t = ` ${strip(text).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ")} `;
+  return (r.bot_texts?.faq ?? [])
+    .filter((f) => f.answer?.trim() && f.keywords.split(",").map((k) => strip(k).trim()).filter(Boolean).some((k) => t.includes(` ${k} `) || (k.length > 4 && t.includes(k))))
+    .map((f) => fill(f.answer, r, link));
+}
 
 /** "qua a dom, 19h às 23h59 · seg e ter: fechado" */
 export function hoursText(hours: RestaurantInfo["hours"]): string {
@@ -77,12 +88,14 @@ export function buildReply(
   intents: Intent[],
   r: RestaurantInfo,
   ctx: { open: boolean; link: string; zones: { name: string; fee: number }[]; orders: { number: number; status: string; id: string }[]; trackBase: string },
+  extra: string[] = [],
 ): { text: string; handoff: boolean } | null {
-  if (!intents.length) return null;
+  if (!intents.length && !extra.length) return null;
   if (intents.includes("atendente")) {
-    return { text: "Certo! Já chamei alguém da equipe para te responder por aqui. Só um instante 🙏", handoff: true };
+    const t = r.bot_texts?.atendente?.trim();
+    return { text: t ? fill(t, r, ctx.link) : "Certo! Já chamei alguém da equipe para te responder por aqui. Só um instante 🙏", handoff: true };
   }
-  const parts: string[] = [];
+  const parts: string[] = [...extra];
   const closedLine = () => {
     const next = nextOpening(r.hours);
     return `No momento estamos *fechados*${next ? `; abrimos ${next}` : ""}. Você já pode ver o cardápio pelo link 😉`;
@@ -121,6 +134,15 @@ export function buildReply(
   }
   const wantsMenu = intents.includes("cardapio");
   if (wantsMenu || parts.length) {
+    const greet = r.bot_texts?.saudacao?.trim();
+    if (wantsMenu && parts.length === 0 && greet) {
+      const g = fill(greet, r, ctx.link);
+      const closed0 = !ctx.open && !intents.includes("horario") ? `\n\n${closedLine()}` : "";
+      return { text: (g.includes(ctx.link) ? g : `${g}\n${ctx.link}`) + closed0, handoff: false };
+    }
+    if (extra.length && !wantsMenu && parts.length === extra.length && extra.some((e) => e.includes(ctx.link))) {
+      return { text: parts.join("\n\n"), handoff: false };
+    }
     const head = wantsMenu && parts.length === 0 ? `Olá! 👋 Aqui é o *${r.name}*.\n` : "";
     const closed = !ctx.open && !intents.includes("horario") ? `\n${closedLine()}` : "";
     parts.push(`${head}📲 Veja o cardápio e faça seu pedido por aqui:\n${ctx.link}${closed}`);
@@ -129,6 +151,8 @@ export function buildReply(
 }
 
 export function fallbackReply(r: RestaurantInfo, link: string): string {
+  const t = r.bot_texts?.fallback?.trim();
+  if (t) { const f = fill(t, r, link); return f.includes(link) ? f : `${f}\n${link}`; }
   return `Olá! 👋 Aqui é o *${r.name}*.\nPara pedir, é só abrir o cardápio:\n${link}\n\nPosso te ajudar com horário, entrega, retirada, pagamento ou o andamento do pedido. Se preferir falar com alguém, digite *atendente*.`;
 }
 
