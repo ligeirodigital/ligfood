@@ -15,6 +15,7 @@ const Documentacao = lazy(() => import("@/pages/Documentacao"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const Cardapio = lazy(() => import("@/pages/cardapio/Cardapio"));
 const Painel = lazy(() => import("@/pages/painel/Painel"));
+const Pedido = lazy(() => import("@/pages/cardapio/Pedido"));
 
 const queryClient = new QueryClient();
 
@@ -54,6 +55,7 @@ const App = () => (
             <Route path="/documentacao" element={<Documentacao />} />
             <Route path="/painel" element={<Painel />} />
             <Route path="/:slug" element={<Cardapio />} />
+            <Route path="/:slug/pedido/:id" element={<Pedido />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

@@ -36,6 +36,9 @@ export default function WhatsApp({ restaurant, onSaved }: { restaurant: Restaura
   const [botOn, setBotOn] = useState(restaurant.bot_enabled);
   const [instr, setInstr] = useState(restaurant.bot_instructions || "");
   const connecting = !!(qr || code);
+  const [notifyNew, setNotifyNew] = useState(restaurant.notify_new_order ?? true);
+  const [notifyCustomer, setNotifyCustomer] = useState(restaurant.notify_customer ?? true);
+  const [notifyPhone, setNotifyPhone] = useState(maskPhone((restaurant.notify_phone || "").replace(/^55/, "")));
 
   const refresh = useCallback(async () => {
     try {
@@ -130,6 +133,28 @@ export default function WhatsApp({ restaurant, onSaved }: { restaurant: Restaura
           <Textarea rows={5} value={instr} onChange={(e) => setInstr(e.target.value)}
             placeholder="Orientações extras (opcional). Ex.: tom de voz, perguntas frequentes, regras da casa." />
           <Button size="sm" variant="secondary" onClick={() => saveBot({ bot_instructions: instr.trim() || null })}>Salvar orientações</Button>
+        </section>
+
+        <section className="surface p-4 space-y-3">
+          <h3 className="text-lg md:text-lg">Avisos automáticos</h3>
+          <Toggle checked={notifyCustomer} label="Avisar o cliente (pedido recebido, aceito, saiu para entrega, pronto, entregue)"
+            onChange={(v) => { setNotifyCustomer(v); void saveBot({ notify_customer: v }); }} />
+          <Toggle checked={notifyNew} label="Avisar o restaurante a cada pedido novo"
+            onChange={(v) => { setNotifyNew(v); void saveBot({ notify_new_order: v }); }} />
+          {notifyNew && (
+            <div className="space-y-1">
+              <div className="flex gap-2">
+                <Input placeholder="Celular que recebe o aviso" value={notifyPhone} inputMode="tel" onChange={(e) => setNotifyPhone(maskPhone(e.target.value))} />
+                <Button size="sm" variant="secondary" onClick={() => {
+                  const d = notifyPhone.replace(/\D/g, "");
+                  if (d && (d.length < 10 || d.length > 11)) return toast.error("Celular com DDD, ex.: (21) 99999-9999");
+                  void saveBot({ notify_phone: d ? `55${d}` : null });
+                }}>Salvar</Button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">Use um número diferente do WhatsApp conectado (ex.: o celular do dono). Mensagem para o próprio número não toca alerta.</p>
+            </div>
+          )}
+          <p className="text-[11px] text-muted-foreground">Os avisos só saem com o WhatsApp conectado.</p>
         </section>
       </div>
 

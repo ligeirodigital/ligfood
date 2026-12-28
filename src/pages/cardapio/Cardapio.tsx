@@ -19,6 +19,7 @@ type CartItem = { key: string; product_id: string; name: string; unit: number; q
 
 const cartKey = (slug: string) => `ligfood_cart_${slug}`;
 const CUSTOMER_KEY = "ligfood_customer";
+const lastOrderKey = (slug: string) => `ligfood_last_order_${slug}`;
 
 function loadJSON<T>(key: string, fallback: T): T {
   try {
@@ -47,7 +48,8 @@ export default function Cardapio() {
   const [cart, setCart] = useState<CartItem[]>(() => loadJSON(cartKey(slug), []));
   const [picking, setPicking] = useState<Product | null>(null);
   const [bagOpen, setBagOpen] = useState(false);
-  const [done, setDone] = useState<{ number: number; total: number; text: string } | null>(null);
+  const [done, setDone] = useState<{ id: string; number: number; total: number; text: string } | null>(null);
+  const [lastOrder] = useState(() => loadJSON<{ id: string; number: number; at: number } | null>(lastOrderKey(slug), null));
 
   useEffect(() => {
     let alive = true;
@@ -177,6 +179,13 @@ export default function Cardapio() {
       )}
 
       <main className="max-w-3xl mx-auto px-4 mt-6 space-y-10">
+        {lastOrder && Date.now() - lastOrder.at < 12 * 3600 * 1000 && !done && (
+          <Link to={`/${rest.slug}/pedido/${lastOrder.id}`}
+            className="flex items-center justify-between rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm font-semibold">
+            <span>Seu pedido #{lastOrder.number} — acompanhe o andamento</span>
+            <span className="text-primary">Ver →</span>
+          </Link>
+        )}
         {!open && (
           <div className="rounded-2xl border border-red-200 bg-red-50 text-red-800 p-4 text-sm">
             Estamos fechados agora. Você pode ver o cardápio, mas os pedidos só entram no horário de funcionamento.
@@ -253,6 +262,7 @@ export default function Cardapio() {
         cart={cart}
         setCart={setCart}
         onDone={(d) => {
+          saveJSON(lastOrderKey(rest.slug), { id: d.id, number: d.number, at: Date.now() });
           setDone(d);
           setCart([]);
           setBagOpen(false);
@@ -270,10 +280,15 @@ export default function Cardapio() {
             <Dialog.Description className="text-muted-foreground mt-2">
               O {rest.name} já está vendo seu pedido. Total: <strong>{done && brl(done.total)}</strong>.
             </Dialog.Description>
+            {done && (
+              <Button asChild className="w-full mt-5">
+                <Link to={`/${rest.slug}/pedido/${done.id}`}>Acompanhar pedido</Link>
+              </Button>
+            )}
             {rest.whatsapp && done && (
-              <Button asChild className="w-full mt-5 bg-[#25D366] hover:bg-[#1ebe5b]">
+              <Button asChild variant="outline" className="w-full mt-2">
                 <a href={waLink(rest.whatsapp, done.text)} target="_blank" rel="noreferrer">
-                  Acompanhar pelo WhatsApp
+                  Falar no WhatsApp
                 </a>
               </Button>
             )}
@@ -450,7 +465,7 @@ function Checkout({
   isOpen: boolean;
   cart: CartItem[];
   setCart: React.Dispatch<React.SetStateAction<CartItem[]>>;
-  onDone: (d: { number: number; total: number; text: string }) => void;
+  onDone: (d: { id: string; number: number; total: number; text: string }) => void;
 }) {
   const saved = loadJSON<{ name?: string; phone?: string; address?: string; zone?: string }>(CUSTOMER_KEY, {});
   const [name, setName] = useState(saved.name || "");
@@ -493,13 +508,13 @@ function Checkout({
     setSending(false);
     if (error) return toast.error(friendlyError(error));
     saveJSON(CUSTOMER_KEY, { name: name.trim(), phone, address, zone: zoneId });
-    const res = data as { number: number; total: number };
+    const res = data as { id: string; number: number; total: number };
     const lines = [`Olá! Acabei de fazer o *pedido #${res.number}* pelo cardápio:`, ""];
     cart.forEach((i) => {
       lines.push(`${i.quantity}x ${i.name}${i.options.length ? ` (${i.options.map((o) => o.option).join(", ")})` : ""}`);
     });
     lines.push("", `Total: ${brl(Number(res.total))}`, `Nome: ${name.trim()}`);
-    onDone({ number: res.number, total: Number(res.total), text: lines.join("\n") });
+    onDone({ id: res.id, number: res.number, total: Number(res.total), text: lines.join("\n") });
   }
 
   return (
