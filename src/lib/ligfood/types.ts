@@ -25,6 +25,7 @@ export type Restaurant = {
   wa_instance?: string | null;
   wa_status?: string;
   wa_number?: string | null;
+  wa_down_since?: string | null;
   notify_new_order?: boolean;
   notify_phone?: string | null;
   notify_customer?: boolean;

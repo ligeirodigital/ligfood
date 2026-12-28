@@ -20,6 +20,9 @@ type CartItem = { key: string; product_id: string; name: string; unit: number; q
 const cartKey = (slug: string) => `ligfood_cart_${slug}`;
 const CUSTOMER_KEY = "ligfood_customer";
 const lastOrderKey = (slug: string) => `ligfood_last_order_${slug}`;
+const lastCartKey = (slug: string) => `ligfood_last_cart_${slug}`;
+type Via = { street: string; district: string; city: string };
+type SavedLine = { product_id: string; quantity: number; options: Chosen[]; notes: string };
 
 function loadJSON<T>(key: string, fallback: T): T {
   try {
@@ -87,6 +90,24 @@ export default function Cardapio() {
     return list;
   }, [cats, prods]);
 
+  // "Pedir de novo": refaz o último carrinho com os preços e opções de hoje (pula o que saiu do cardápio).
+  const reorder = useMemo(() => {
+    const lines = loadJSON<SavedLine[]>(lastCartKey(slug), []);
+    return lines.flatMap((l) => {
+      const p = prods.find((x) => x.id === l.product_id && x.available);
+      if (!p) return [];
+      const opts: Chosen[] = [];
+      for (const o of l.options) {
+        const g = (p.option_groups || []).find((gr) => gr.name === o.group);
+        const op = g?.options.find((x) => x.name === o.option);
+        if (!op) return [];
+        opts.push({ group: o.group, option: o.option, price: Number(op.price) || 0 });
+      }
+      const missing = (p.option_groups || []).some((g) => opts.filter((o) => o.group === g.name).length < (g.min || 0));
+      if (missing) return [];
+      return [{ product_id: p.id, name: p.name, unit: Number(p.price) + opts.reduce((t, o) => t + o.price, 0), quantity: l.quantity, options: opts, notes: l.notes }];
+    });
+  }, [prods, slug]);
   const count = cart.reduce((s, i) => s + i.quantity, 0);
   const subtotal = cart.reduce((s, i) => s + i.unit * i.quantity, 0);
 
@@ -179,6 +200,16 @@ export default function Cardapio() {
       )}
 
       <main className="max-w-3xl mx-auto px-4 mt-6 space-y-10">
+        {reorder.length > 0 && cart.length === 0 && !done && (
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="text-sm font-bold">Pedir de novo?</div>
+            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{reorder.map((l) => `${l.quantity}x ${l.name}`).join(" · ")}</p>
+            <Button size="sm" className="mt-3" onClick={() => {
+              setCart(reorder.map((l) => ({ ...l, key: `${l.product_id}|${JSON.stringify(l.options)}|${l.notes}` })));
+              setBagOpen(true);
+            }}>Repetir pedido · {brl(reorder.reduce((t, l) => t + l.unit * l.quantity, 0))}</Button>
+          </div>
+        )}
         {lastOrder && Date.now() - lastOrder.at < 12 * 3600 * 1000 && !done && (
           <Link to={`/${rest.slug}/pedido/${lastOrder.id}`}
             className="flex items-center justify-between rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm font-semibold">
@@ -467,12 +498,32 @@ function Checkout({
   setCart: React.Dispatch<React.SetStateAction<CartItem[]>>;
   onDone: (d: { id: string; number: number; total: number; text: string }) => void;
 }) {
-  const saved = loadJSON<{ name?: string; phone?: string; address?: string; zone?: string }>(CUSTOMER_KEY, {});
+  const saved = loadJSON<{ name?: string; phone?: string; address?: string; zone?: string; cep?: string; via?: Via | null; num?: string }>(CUSTOMER_KEY, {});
   const [name, setName] = useState(saved.name || "");
   const [phone, setPhone] = useState(saved.phone || "");
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">(rest.accepts_delivery ? "delivery" : "pickup");
   const [zoneId, setZoneId] = useState(saved.zone && zones.some((z) => z.id === saved.zone) ? saved.zone : "");
   const [address, setAddress] = useState(saved.address || "");
+  const [cep, setCep] = useState(saved.cep || "");
+  const [via, setVia] = useState<Via | null>(saved.via ?? null);
+  const [num, setNum] = useState(saved.num || "");
+  const [cepBusy, setCepBusy] = useState(false);
+  const [cepErr, setCepErr] = useState("");
+
+  async function lookupCep(v: string) {
+    const d = v.replace(/\D/g, "").slice(0, 8);
+    setCep(d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d);
+    setCepErr("");
+    if (d.length !== 8) { setVia(null); return; }
+    setCepBusy(true);
+    try {
+      const j = await fetch(`https://viacep.com.br/ws/${d}/json/`).then((r) => r.json());
+      if (j.erro) { setVia(null); setCepErr("CEP não encontrado. Escreva o endereço abaixo."); }
+      else setVia({ street: j.logradouro || "", district: j.bairro || "", city: `${j.localidade}/${j.uf}` });
+    } catch { setVia(null); setCepErr("Não consegui buscar o CEP. Escreva o endereço abaixo."); }
+    finally { setCepBusy(false); }
+  }
+  const fullAddress = via ? `${via.street || "Endereço do CEP " + cep}, ${num.trim()} - ${via.district ? via.district + ", " : ""}${via.city} (CEP ${cep})` : address;
   const [pay, setPay] = useState<PaymentMethod>(rest.payment_methods[0] || "pix");
   const [change, setChange] = useState("");
   const [notes, setNotes] = useState("");
@@ -491,14 +542,15 @@ function Checkout({
     if (name.trim().length < 2) return toast.error("Informe seu nome");
     if (onlyDigits(phone).length < 10) return toast.error("Informe um WhatsApp válido com DDD");
     if (fulfillment === "delivery" && !zoneId) return toast.error("Escolha o bairro");
-    if (fulfillment === "delivery" && address.trim().length < 5) return toast.error("Informe o endereço");
+    if (fulfillment === "delivery" && via && !num.trim()) return toast.error("Informe o número da casa");
+    if (fulfillment === "delivery" && fullAddress.trim().length < 5) return toast.error("Informe o endereço");
     setSending(true);
     const payload = {
       customer_name: name.trim(),
       customer_phone: onlyDigits(phone),
       fulfillment,
       zone_id: fulfillment === "delivery" ? zoneId : null,
-      address: fulfillment === "delivery" ? address.trim() : null,
+      address: fulfillment === "delivery" ? fullAddress.trim() : null,
       payment_method: pay,
       change_for: pay === "dinheiro" && change ? Number(change.replace(",", ".")) : null,
       notes: notes.trim() || null,
@@ -507,7 +559,8 @@ function Checkout({
     const { data, error } = await lf.rpc("create_order", { p_slug: rest.slug, p_order: payload });
     setSending(false);
     if (error) return toast.error(friendlyError(error));
-    saveJSON(CUSTOMER_KEY, { name: name.trim(), phone, address, zone: zoneId });
+    saveJSON(CUSTOMER_KEY, { name: name.trim(), phone, address, zone: zoneId, cep, via, num });
+    saveJSON(lastCartKey(rest.slug), cart.map(({ product_id, quantity, options, notes }) => ({ product_id, quantity, options, notes })));
     const res = data as { id: string; number: number; total: number };
     const lines = [`Olá! Acabei de fazer o *pedido #${res.number}* pelo cardápio:`, ""];
     cart.forEach((i) => {
@@ -593,9 +646,25 @@ function Checkout({
                     {zones.length === 0 && <p className="text-xs text-red-600 mt-1">O restaurante ainda não cadastrou bairros de entrega.</p>}
                   </div>
                   <div>
-                    <Label htmlFor="end">Endereço (rua, número, complemento, referência)</Label>
-                    <Textarea id="end" value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} rows={2} className="mt-1" />
+                    <Label htmlFor="cep">CEP</Label>
+                    <Input id="cep" value={cep} onChange={(e) => void lookupCep(e.target.value)} inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" className="mt-1" />
+                    {cepBusy && <p className="text-xs text-muted-foreground mt-1">Buscando endereço...</p>}
+                    {cepErr && <p className="text-xs text-red-600 mt-1">{cepErr}</p>}
                   </div>
+                  {via ? (
+                    <div className="rounded-xl bg-secondary p-3 space-y-2">
+                      <p className="text-sm">{via.street || "Rua não informada pelo CEP"}{via.district ? ` · ${via.district}` : ""} · {via.city}</p>
+                      <Input value={num} onChange={(e) => setNum(e.target.value)} maxLength={80} placeholder="Número, complemento e referência" autoComplete="address-line2" />
+                      <button type="button" className="text-xs text-muted-foreground underline" onClick={() => { setAddress(fullAddress); setVia(null); setCep(""); }}>
+                        Escrever o endereço de outro jeito
+                      </button>
+                    </div>
+                  ) : (
+                    <div>
+                      <Label htmlFor="end">Endereço (rua, número, complemento, referência)</Label>
+                      <Textarea id="end" value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} rows={2} className="mt-1" />
+                    </div>
+                  )}
                 </>
               )}
               <div>

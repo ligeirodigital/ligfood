@@ -106,6 +106,14 @@ function Dashboard({ session }: { session: Session }) {
     setLoading(false);
   }, [session.user.id]);
   useEffect(() => void load(), [load]);
+  // Atualiza o status do WhatsApp (e o resto dos dados da loja) a cada minuto.
+  useEffect(() => {
+    const t = setInterval(async () => {
+      const { data } = await lf.from("restaurants").select("id, wa_instance, wa_status, wa_down_since").in("id", restaurants.map((r) => r.id));
+      if (data) setRestaurants((l) => l.map((r) => ({ ...r, ...((data as Partial<Restaurant>[]).find((d) => d.id === r.id) ?? {}) })));
+    }, 60000);
+    return () => clearInterval(t);
+  }, [restaurants.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (selId) localStorage.setItem(SEL_KEY, selId); }, [selId]);
 
   const current = restaurants.find((r) => r.id === selId) || null;
@@ -151,6 +159,12 @@ function Dashboard({ session }: { session: Session }) {
         </nav>
       </header>
 
+      {current?.wa_instance && current.wa_status !== "open" && current.wa_status !== "connecting" && (
+        <button onClick={() => setTab("whatsapp")}
+          className="w-full bg-destructive text-white text-sm font-bold py-2.5 px-4 flex items-center justify-center gap-2">
+          ⚠️ WhatsApp desconectado{current.wa_down_since ? ` desde ${new Date(current.wa_down_since).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""}: atendente e avisos parados. Toque para reconectar.
+        </button>
+      )}
       <main className="max-w-[1500px] mx-auto px-4 py-6">
         {!visible.length && (
           <div className="surface max-w-md mx-auto p-6 text-center space-y-2">
