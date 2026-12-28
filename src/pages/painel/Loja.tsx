@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Copy, ExternalLink, Plus, X } from "lucide-react";
 import { lf } from "@/integrations/supabase/ligfood";
@@ -147,10 +147,57 @@ export default function Loja({ restaurant, onSaved }: { restaurant: Restaurant; 
         <Field label="Tempo médio de preparo/entrega (min)"><Input type="number" min={5} max={240} value={r.avg_minutes ?? ""} onChange={(e) => set({ avg_minutes: e.target.value ? Number(e.target.value) : null })} /></Field>
       </section>
 
+      <PagBank restaurantId={r.id} onToggle={(on) => set({ payment_methods: on ? Array.from(new Set([...r.payment_methods, "online" as PaymentMethod])) : r.payment_methods.filter((m) => m !== "online") })} />
+
 
       <div className="sticky bottom-4">
         <Button className="w-full h-12" onClick={save} disabled={busy}>{busy ? "Salvando..." : "Salvar alterações"}</Button>
       </div>
     </div>
+  );
+}
+
+// Pagamento online pelo PagBank. O token é digitado pelo dono aqui e fica só no servidor: nunca volta para a tela.
+function PagBank({ restaurantId, onToggle }: { restaurantId: string; onToggle: (on: boolean) => void }) {
+  const [st, setSt] = useState<{ configured: boolean; sandbox: boolean; enabled: boolean; token_end?: string } | null>(null);
+  const [token, setToken] = useState("");
+  const [sandbox, setSandbox] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    lf.rpc("get_pagbank", { p_restaurant: restaurantId }).then(({ data }) => {
+      const d = data as { configured: boolean; sandbox: boolean; enabled: boolean; token_end?: string } | null;
+      if (d) { setSt(d); setSandbox(d.sandbox); setEnabled(d.enabled); }
+    });
+  }, [restaurantId]);
+
+  async function save() {
+    if (enabled && !st?.configured && !token.trim()) return toast.error("Cole o token do PagBank");
+    setBusy(true);
+    const { error } = await lf.rpc("set_pagbank", { p_restaurant: restaurantId, p_token: token.trim(), p_sandbox: sandbox, p_enabled: enabled });
+    setBusy(false);
+    if (error) return toast.error(friendlyError(error));
+    setToken("");
+    setSt({ configured: st?.configured || !!token.trim(), sandbox, enabled, token_end: token.trim() ? token.trim().slice(-4) : st?.token_end });
+    onToggle(enabled);
+    toast.success(enabled ? "Pagamento online ligado" : "Configuração salva");
+  }
+
+  return (
+    <section className="rounded-2xl border border-border p-5 space-y-4">
+      <div>
+        <h3 className="font-bold">Pagamento online (PagBank)</h3>
+        <p className="text-sm text-muted-foreground">O cliente paga por Pix ou cartão no próprio pedido e o kanban mostra “Pago online”. O dinheiro cai na conta PagBank do restaurante.</p>
+      </div>
+      <Field label="Token do PagBank" hint={st?.configured ? `Token salvo (termina em ${st.token_end}). Deixe vazio para manter.` : "PagBank > Venda online > Integrações > Gerar token"}>
+        <Input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder={st?.configured ? "••••••••" : "Cole aqui o token"} />
+      </Field>
+      <div className="flex flex-col gap-3">
+        <Toggle checked={enabled} onChange={setEnabled} label="Oferecer “Pagar agora” no cardápio" />
+        <Toggle checked={sandbox} onChange={setSandbox} label="Modo de teste (sandbox do PagBank)" />
+      </div>
+      <Button type="button" variant="outline" onClick={save} disabled={busy}>{busy ? "Salvando..." : "Salvar pagamento online"}</Button>
+    </section>
   );
 }

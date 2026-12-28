@@ -1,6 +1,7 @@
 export type Slot = { open: string; close: string };
 export type Hours = Partial<Record<"0" | "1" | "2" | "3" | "4" | "5" | "6", Slot[]>>;
-export type PaymentMethod = "pix" | "cartao" | "dinheiro";
+export type PaymentMethod = "pix" | "cartao" | "dinheiro" | "online";
+export type PaymentStatus = "pending" | "paid" | "failed" | "expired" | null;
 
 export type Restaurant = {
   id: string;
@@ -83,6 +84,8 @@ export type Order = {
   coupon_code: string | null;
   total: number;
   payment_method: PaymentMethod;
+  payment_status?: PaymentStatus;
+  paid_at?: string | null;
   change_for: number | null;
   notes: string | null;
   created_at: string;

@@ -2,7 +2,7 @@ import type { Order, PaymentMethod } from "./types";
 
 export const brl = (v: number) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-export const PAYMENT_LABEL: Record<PaymentMethod, string> = { pix: "Pix", cartao: "Cartão na entrega", dinheiro: "Dinheiro" };
+export const PAYMENT_LABEL: Record<PaymentMethod, string> = { pix: "Pix", cartao: "Cartão na entrega", dinheiro: "Dinheiro", online: "Pago online (Pix/cartão)" };
 
 export const DAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
@@ -47,7 +47,7 @@ export function orderText(o: Order, restaurantName: string) {
   lines.push("", `Subtotal: ${brl(o.subtotal)}`);
   if (o.fulfillment === "delivery") lines.push(`Entrega (${o.zone_name}): ${brl(o.delivery_fee)}`);
   lines.push(`*Total: ${brl(o.total)}*`, "");
-  lines.push(`Pagamento: ${PAYMENT_LABEL[o.payment_method]}${o.change_for ? ` (troco para ${brl(o.change_for)})` : ""}`);
+  lines.push(`Pagamento: ${PAYMENT_LABEL[o.payment_method]}${o.payment_method === "online" ? (o.payment_status === "paid" ? " — PAGO" : " — aguardando pagamento") : ""}${o.change_for ? ` (troco para ${brl(o.change_for)})` : ""}`);
   lines.push(o.fulfillment === "delivery" ? `Entregar em: ${o.address} — ${o.zone_name}` : "Retirada no local");
   lines.push(`Cliente: ${o.customer_name} · ${maskPhone(o.customer_phone)}`);
   if (o.notes) lines.push(`Obs: ${o.notes}`);

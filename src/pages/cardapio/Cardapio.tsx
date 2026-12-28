@@ -20,6 +20,7 @@ type CartItem = { key: string; product_id: string; name: string; unit: number; q
 const cartKey = (slug: string) => `ligfood_cart_${slug}`;
 const CUSTOMER_KEY = "ligfood_customer";
 const lastOrderKey = (slug: string) => `ligfood_last_order_${slug}`;
+const LF_FN = "https://otqrxqghzexfndzyuxak.supabase.co/functions/v1";
 const lastCartKey = (slug: string) => `ligfood_last_cart_${slug}`;
 type Via = { street: string; district: string; city: string };
 type SavedLine = { product_id: string; quantity: number; options: Chosen[]; notes: string };
@@ -578,6 +579,22 @@ function Checkout({
     saveJSON(CUSTOMER_KEY, { name: name.trim(), phone, address, zone: zoneId, cep, via, num });
     saveJSON(lastCartKey(rest.slug), cart.map(({ product_id, quantity, options, notes }) => ({ product_id, quantity, options, notes })));
     const res = data as { id: string; number: number; total: number };
+    if (pay === "online") {
+      // Gera o link do PagBank e leva o cliente direto para pagar (Pix ou cartão).
+      setSending(true);
+      const link = await fetch(`${LF_FN}/ligfood-pagbank`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "checkout", order_id: res.id }),
+      }).then((r) => r.json()).then((j) => j.link as string | undefined).catch(() => undefined);
+      setSending(false);
+      setCart([]);
+      saveJSON(cartKey(rest.slug), []);
+      saveJSON(lastOrderKey(rest.slug), { id: res.id, number: res.number, at: Date.now() });
+      if (link) { window.location.href = link; return; }
+      toast.error("Pedido feito, mas o pagamento online falhou. Pague pela página do pedido ou fale com o restaurante.");
+      window.location.href = `/${rest.slug}/pedido/${res.id}`;
+      return;
+    }
     const lines = [`Olá! Acabei de fazer o *pedido #${res.number}* pelo cardápio:`, ""];
     cart.forEach((i) => {
       lines.push(`${i.quantity}x ${i.name}${i.options.length ? ` (${i.options.map((o) => o.option).join(", ")})` : ""}`);
@@ -689,7 +706,7 @@ function Checkout({
                   {rest.payment_methods.map((m) => (
                     <button key={m} type="button" onClick={() => setPay(m)}
                       className={cn("h-11 rounded-xl border-2 text-sm font-bold", pay === m ? "border-primary text-primary bg-primary/5" : "border-border")}>
-                      {m === "cartao" ? "Cartão" : PAYMENT_LABEL[m]}
+                      {m === "cartao" ? "Cartão" : m === "online" ? "Pagar agora" : PAYMENT_LABEL[m]}
                     </button>
                   ))}
                 </div>

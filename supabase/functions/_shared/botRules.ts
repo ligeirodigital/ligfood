@@ -26,7 +26,7 @@ const brl = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency"
 const DAY = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const DAY_FULL = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const hhmm = (s: string) => s.replace(/^(\d\d):00$/, "$1h").replace(/^(\d\d):(\d\d)$/, "$1h$2").replace(/^0/, "");
-const PAY: Record<string, string> = { pix: "Pix", cartao: "cartão (na entrega)", dinheiro: "dinheiro" };
+const PAY: Record<string, string> = { pix: "Pix", cartao: "cartão (na entrega)", dinheiro: "dinheiro", online: "Pix ou cartão online, direto no cardápio" };
 const STATUS: Record<string, string> = {
   new: "recebido e aguardando o restaurante aceitar", preparing: "em preparo 👨‍🍳", ready: "pronto ✅",
   out_for_delivery: "a caminho 🛵", delivered: "entregue", cancelled: "cancelado",

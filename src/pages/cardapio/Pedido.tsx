@@ -17,6 +17,8 @@ type Tracking = {
   discount: number;
   coupon_code: string | null;
   payment_method: PaymentMethod;
+  payment_status: "pending" | "paid" | "failed" | "expired" | null;
+  payment_link: string | null;
   created_at: string;
   status_changed_at: string;
   zone_name: string | null;
@@ -89,6 +91,17 @@ export default function Pedido() {
       </header>
 
       <main className="max-w-lg mx-auto px-4 -mt-3 space-y-4">
+        {o.payment_method === "online" && o.status !== "cancelled" && (
+          <section className={cn("rounded-3xl border p-4 text-sm font-semibold",
+            o.payment_status === "paid" ? "bg-green-50 border-green-200 text-green-800" : "bg-amber-50 border-amber-200 text-amber-900")}>
+            {o.payment_status === "paid" ? "✅ Pagamento confirmado"
+              : o.payment_status === "failed" ? "O pagamento não foi aprovado. Tente de novo ou fale com o restaurante."
+              : "⏳ Aguardando a confirmação do pagamento. Se já pagou, aguarde: a página se atualiza sozinha."}
+            {o.payment_status !== "paid" && o.payment_link && (
+              <Button asChild className="w-full h-11 mt-3"><a href={o.payment_link}>Pagar agora (Pix ou cartão)</a></Button>
+            )}
+          </section>
+        )}
         <section className="rounded-3xl bg-card border border-border p-5 shadow-sm">
           <p className={cn("text-lg font-black", o.status === "cancelled" && "text-red-600")}>{headline}</p>
           <p className="text-xs text-muted-foreground mt-1">
@@ -131,7 +144,7 @@ export default function Pedido() {
             {o.fulfillment === "delivery" && <div className="flex justify-between"><span>Entrega ({o.zone_name})</span><span>{Number(o.delivery_fee) ? brl(o.delivery_fee) : "Grátis"}</span></div>}
             {Number(o.discount) > 0 && <div className="flex justify-between text-green-700"><span>Cupom {o.coupon_code}</span><span>− {brl(o.discount)}</span></div>}
             <div className="flex justify-between font-black text-base"><span>Total</span><span>{brl(o.total)}</span></div>
-            <div className="text-muted-foreground">Pagamento: {PAYMENT_LABEL[o.payment_method]}</div>
+            <div className="text-muted-foreground">Pagamento: {o.payment_method === "online" ? (o.payment_status === "paid" ? "Pago online ✅" : "Online (aguardando)") : PAYMENT_LABEL[o.payment_method]}</div>
           </div>
         </section>
 

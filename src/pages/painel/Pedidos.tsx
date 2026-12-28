@@ -207,7 +207,9 @@ function OrderCard({ o, r, onMove }: { o: Order; r: Restaurant; onMove: (o: Orde
       {o.fulfillment === "delivery" && <p className="text-xs text-muted-foreground mt-1">{o.address}</p>}
       <div className="flex justify-between mt-2 pt-2 border-t border-border">
         <span className="text-xs text-muted-foreground">
-          {PAYMENT_LABEL[o.payment_method]}
+          {o.payment_method === "online"
+            ? <span className={cn("font-bold", o.payment_status === "paid" ? "text-success" : "text-warning")}>{o.payment_status === "paid" ? "✅ Pago online" : o.payment_status === "failed" ? "❌ Pagamento recusado" : "⏳ Aguardando pagamento"}</span>
+            : PAYMENT_LABEL[o.payment_method]}
           {o.change_for ? ` · troco p/ ${brl(o.change_for)}` : ""}
         </span>
         <span className="font-black">{brl(o.total)}{Number(o.discount) > 0 && <span className="block text-[10px] font-semibold text-success text-right">cupom {o.coupon_code}</span>}</span>
@@ -253,7 +255,7 @@ function printTicket(o: Order, r: Restaurant, kind: "cozinha" | "entrega") {
     body = `<h1>#${o.number}</h1><div class="c">COZINHA · ${tipo}</div><div class="c">${when}</div><hr>${items}${o.notes ? `<hr><div class="obs">OBS DO PEDIDO: ${esc(o.notes)}</div>` : ""}`;
   } else {
     const items = o.items.map((it) => `<div class="row"><span>${it.quantity}x ${esc(it.name)}${it.options.length ? ` (${esc(it.options.map((x) => x.option).join(", "))})` : ""}</span><span>${brl(it.total)}</span></div>`).join("");
-    const pay = `${PAYMENT_LABEL[o.payment_method]}${o.change_for ? ` · TROCO PARA ${brl(o.change_for)} (devolver ${brl(Number(o.change_for) - Number(o.total))})` : ""}`;
+    const pay = `${o.payment_method === "online" ? (o.payment_status === "paid" ? "PAGO ONLINE — NÃO COBRAR" : "ONLINE — AGUARDANDO PAGAMENTO") : PAYMENT_LABEL[o.payment_method]}${o.change_for ? ` · TROCO PARA ${brl(o.change_for)} (devolver ${brl(Number(o.change_for) - Number(o.total))})` : ""}`;
     body = `<div class="c"><b>${esc(r.name)}</b></div><h1>#${o.number}</h1><div class="c">${tipo} · ${when}</div><hr>
 <div><b>${esc(o.customer_name)}</b></div><div>${maskPhone(o.customer_phone)}</div>
 ${o.fulfillment === "delivery" ? `<div class="addr">${esc(o.address ?? "")}</div><div>${esc(o.zone_name ?? "")}</div>` : ""}
