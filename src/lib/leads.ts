@@ -59,6 +59,14 @@ export async function saveLead(
   });
   if (error) return "Não foi possível enviar. Tente novamente.";
 
+  // Aviso por e-mail (Resend). Se falhar, o lead já está salvo: não atrapalha quem preencheu.
+  void fetch("https://otqrxqghzexfndzyuxak.supabase.co/functions/v1/ligfood-lead-mail", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...parsed.data, intent, calc: calc ?? null, page: window.location.pathname, utm_source: a.utm_source, utm_campaign: a.utm_campaign }),
+    keepalive: true,
+  }).catch(() => {});
+
   trackEvent("lead", { intent, source: a.utm_source ?? "direto" });
   return null;
 }
